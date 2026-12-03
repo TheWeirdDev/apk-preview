@@ -1,0 +1,167 @@
+#!/usr/bin/env -S python3 -I
+# SPDX-License-Identifier: MIT
+"""apk-thumbnailer — freedesktop thumbnailer for Android APK packages.
+
+Registered through ``apk.thumbnailer``; the desktop file manager invokes
+it as::
+
+    apk-thumbnailer <input.apk> <output.png> <size>
+
+Reads the launcher icon out of the package and writes a PNG thumbnail.
+pyaxmlparser resolves the icon exactly; when it is unavailable or the
+package uses an adaptive (XML) icon, a zip-level heuristic picks the
+largest launcher image instead.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import signal
+import sys
+
+import gi
+
+# python3 -I (isolated mode) keeps the script directory off sys.path;
+# restore it so the shared utils module next to this file is importable.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from utils import (
+    Config,
+    fallback_icon,
+    logger,
+    OperationTimeoutError,
+)
+
+gi.require_version("GdkPixbuf", "2.0")
+
+
+def _on_alarm(_signum, _frame) -> None:
+    raise OperationTimeoutError("thumbnailing timed out")
+
+
+def _extract_icon(path: str) -> bytes | None:
+    """Extract the launcher icon from an APK file.
+    
+    Args:
+        path: Path to the APK file
+        
+    Returns:
+        Icon data as bytes, or None if no icon found
+    """
+    icon_path = None
+    data: bytes | None = None
+    try:
+        sink = io.StringIO()
+        # Redirect both stderr and stdout to suppress pyaxmlparser noise.
+        with contextlib.redirect_stderr(sink), contextlib.redirect_stdout(sink):
+            from pyaxmlparser import APK
+            apk = APK(path)
+            data = apk.icon_data
+            icon_path = apk.icon_info or None
+    except OperationTimeoutError:
+        # Never swallow the SIGALRM watchdog: this broad handler would
+        # otherwise turn the timeout into a parse failure and keep going,
+        # letting a hostile package run past Config.MAX_PARSE_SECONDS.
+        raise
+    except Exception as e:
+        logger.warning(f"pyaxmlparser failed to extract icon: {e}")
+        data, icon_path = None, None
+    
+    if data and not data.lstrip().startswith(b"<"):
+        return data  # adaptive icons are XML — let the fallback handle them
+    
+    return fallback_icon(path, icon_path)
+
+
+def _decode(data: bytes, size: int):
+    """Decode image data and scale to the requested size.
+    
+    Args:
+        data: Image data as bytes
+        size: Target size (maximum dimension)
+        
+    Returns:
+        GdkPixbuf.Pixbuf object, or None if decoding fails
+    """
+    from gi.repository import GdkPixbuf
+
+    try:
+        loader = GdkPixbuf.PixbufLoader()
+        loader.write(data)
+        loader.close()
+        pix = loader.get_pixbuf()
+        if pix is None:
+            return None
+        width, height = pix.get_width(), pix.get_height()
+        if width <= 0 or height <= 0:
+            return None
+        scale = min(size / width, size / height, 1.0)
+        if scale < 1.0:
+            pix = pix.scale_simple(
+                max(1, int(width * scale)),
+                max(1, int(height * scale)),
+                GdkPixbuf.InterpType.BILINEAR,
+            )
+        return pix
+    except OperationTimeoutError:
+        raise  # let main() report the watchdog, not a decode failure
+    except Exception as e:
+        logger.error(f"Failed to decode image: {e}")
+        return None
+
+
+def main() -> int:
+    """Main entry point for the thumbnailer.
+    
+    Returns:
+        Exit code (0 for success, non-zero for failure)
+    """
+    if len(sys.argv) < 4:
+        print("usage: apk-thumbnailer <input.apk> <output.png> <size>",
+              file=sys.stderr)
+        return 2
+    
+    in_path, out_path = sys.argv[1], sys.argv[2]
+    try:
+        size = max(16, min(512, int(sys.argv[3])))
+    except ValueError:
+        size = 128
+
+    if not os.path.isfile(in_path):
+        logger.error(f"Input file not found: {in_path}")
+        return 1
+
+    # Thumbnailers must never hang the desktop — hard watchdog.
+    signal.signal(signal.SIGALRM, _on_alarm)
+    signal.alarm(Config.MAX_PARSE_SECONDS)
+    try:
+        logger.debug(f"Extracting icon from {in_path}")
+        data = _extract_icon(in_path)
+        if not data:
+            logger.error(f"No icon found in {in_path}")
+            return 1
+        
+        logger.debug(f"Decoding icon, target size: {size}")
+        pix = _decode(data, size)
+        if pix is None:
+            logger.error(f"Failed to decode icon from {in_path}")
+            return 1
+        
+        logger.debug(f"Saving thumbnail to {out_path}")
+        pix.savev(out_path, "png", [], [])
+        logger.info(f"Successfully created thumbnail for {in_path}")
+        return 0
+    except OperationTimeoutError:
+        logger.error(f"Thumbnailing timed out for {in_path}")
+        return 1
+    except Exception as e:
+        logger.error(f"Unexpected error processing {in_path}: {e}")
+        return 1
+    finally:
+        signal.alarm(0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

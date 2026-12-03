@@ -1,0 +1,12 @@
+# dh_install destinations are directories; files keep their basenames.
+debian/wrappers/apk-preview usr/bin/
+debian/wrappers/apk-thumbnailer usr/bin/
+apk_preview.py usr/share/apk-preview/
+utils.py usr/share/apk-preview/
+apk-thumbnailer usr/share/apk-preview/
+data/apk.thumbnailer usr/share/thumbnailers/
+data/io.github.apkpreview.desktop usr/share/applications/
+data/io.github.apkpreview.svg usr/share/icons/hicolor/scalable/apps/
+data/io.github.apkpreview.metainfo.xml usr/share/metainfo/
+data/man/apk-preview.1 usr/share/man/man1/
+data/man/apk-thumbnailer.1 usr/share/man/man1/

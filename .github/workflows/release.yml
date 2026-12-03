@@ -1,0 +1,209 @@
+name: Release packages
+
+# Builds the Arch, Debian 13 and Ubuntu 26.04 packages from a tag push
+# and attaches them to a GitHub Release. The tag drives the version:
+# v1.3 produces apk-preview 1.3 packages (the committed version strings
+# are stamped to match before building).
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  arch:
+    name: Arch package
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install build tooling (base-devel lacks git/zstd)
+        run: |
+          pacman -Syu --noconfirm --needed git zstd fakeroot sudo pacman-contrib
+
+      - uses: actions/checkout@v4
+
+      - name: Stamp version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          sed -i "s/^pkgver=.*/pkgver=$VERSION/" PKGBUILD
+          sed -i "s/^APP_VERSION = .*/APP_VERSION = \"$VERSION\"/" apk_preview.py
+          rm -f *.pkg.tar*  # never ship stale local build artifacts
+          echo "Building Arch package for apk-preview $VERSION"
+
+      - name: Build package
+        run: |
+          # makepkg refuses to run as root. -d skips the runtime dependency
+          # check (package() only stages files; the declared runtime deps
+          # stay accurate). The APP_VERSION stamp above changes
+          # apk_preview.py, so its checksums are refreshed first.
+          useradd -m builder
+          chown -R builder:builder .
+          su builder -c "updpkgsums"
+          su builder -c "makepkg -d -f"
+
+      - name: Collect artifacts
+        run: |
+          mkdir dist
+          mv *.pkg.tar* dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-package
+          path: dist/
+
+  debian:
+    name: Debian 13 (trixie) package
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Install build tooling
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends git build-essential debhelper devscripts lintian fakeroot python3
+
+      - uses: actions/checkout@v4
+
+      - name: Stamp version from tag
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          sed -i "s/^APP_VERSION = .*/APP_VERSION = \"$VERSION\"/" apk_preview.py
+          # Distro-suffixed Debian revision (PPA convention) keeps the
+          # two .deb builds apart; distribution stays UNRELEASED.
+          DEBEMAIL="actions@github.com" DEBFULLNAME="GitHub Actions" \
+            dch -v "$VERSION-1~trixie" "Automatic release build for $VERSION"
+          echo "Building Debian package for apk-preview $VERSION-1~trixie"
+
+      - name: Build package (runs the unittest suite via debian/rules)
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: Lintian check
+        run: |
+          DEB="../apk-preview_${VERSION}-1~trixie_all.deb"
+          lintian --fail-on error,warning --info "$DEB"
+
+      - name: Collect artifacts
+        run: |
+          mkdir dist
+          mv ../apk-preview_*~trixie_all.deb dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debian-13-package
+          path: dist/
+
+  ubuntu:
+    name: Ubuntu 26.04 package
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    steps:
+      - name: Install build tooling
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends git build-essential debhelper devscripts lintian fakeroot python3
+
+      - uses: actions/checkout@v4
+
+      - name: Stamp version from tag
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          sed -i "s/^APP_VERSION = .*/APP_VERSION = \"$VERSION\"/" apk_preview.py
+          DEBEMAIL="actions@github.com" DEBFULLNAME="GitHub Actions" \
+            dch -v "$VERSION-1~resolute" "Automatic release build for $VERSION"
+          echo "Building Ubuntu package for apk-preview $VERSION-1~resolute"
+
+      - name: Build package (runs the unittest suite via debian/rules)
+        run: dpkg-buildpackage -us -uc -b
+
+      - name: Lintian check
+        run: |
+          DEB="../apk-preview_${VERSION}-1~resolute_all.deb"
+          lintian --fail-on error,warning --info "$DEB"
+
+      - name: Collect artifacts
+        run: |
+          mkdir dist
+          mv ../apk-preview_*~resolute_all.deb dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-26.04-package
+          path: dist/
+
+  fedora:
+    name: Fedora 45 package
+    runs-on: ubuntu-latest
+    container: fedora:45
+    steps:
+      - name: Install build tooling
+        run: |
+          dnf install -y --setopt=install_weak_deps=False git rpm-build rpmlint appstream python3
+
+      - uses: actions/checkout@v4
+
+      - name: Stamp version from tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          sed -i "s/^APP_VERSION = .*/APP_VERSION = \"$VERSION\"/" apk_preview.py
+          sed -i "s/^Version:.*/Version:        $VERSION/" apk-preview.spec
+          sed -i "s/- 1\.2-1\$/- $VERSION-1/" apk-preview.spec
+          echo "Building Fedora RPM for apk-preview $VERSION"
+
+      - name: Build RPM (runs the unittest suite via %check)
+        run: |
+          STAGE="$(mktemp -d)/apk-preview-$VERSION"
+          mkdir -p "$STAGE"
+          cp -a . "$STAGE/"
+          cd "$STAGE"
+          rm -rf .git dist samples *.deb *.pkg.tar*
+          find . -name __pycache__ -type d -exec rm -rf {} +
+          mkdir -p "$HOME/rpmbuild/SOURCES" "$HOME/rpmbuild/SPECS"
+          tar -czf "$HOME/rpmbuild/SOURCES/apk-preview-$VERSION.tar.gz" \
+            -C "$(dirname "$STAGE")" "apk-preview-$VERSION"
+          cp "$GITHUB_WORKSPACE/apk-preview.spec" "$HOME/rpmbuild/SPECS/"
+          rpmbuild -bb "$HOME/rpmbuild/SPECS/apk-preview.spec"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          find "$HOME/rpmbuild/RPMS" -name 'apk-preview-*.rpm' \
+            -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
+
+      - name: Validate RPM
+        run: |
+          RPM="$(find dist -name 'apk-preview-*.rpm' | head -1)"
+          rpmlint -c .rpmlint.toml "$RPM"
+          # Installing into a scratch root also proves the payload unpacks.
+          rm -rf /tmp/rpmroot && mkdir /tmp/rpmroot
+          rpm -i --root /tmp/rpmroot --nodeps --noscripts --notriggers --nosignature --nodigest "$RPM"
+          appstreamcli validate-tree /tmp/rpmroot --no-net
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fedora-45-package
+          path: dist/
+
+  release:
+    name: Publish GitHub release
+    needs: [arch, debian, ubuntu, fedora]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Attach packages to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: dist/*

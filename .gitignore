@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.ruff_cache/
+
+# Build outputs
+*.deb
+*.pkg.tar
+*.pkg.tar.*
+*.rpm
+dist/
+pkg/
+src/
+
+# Sample packages (large binaries; drop your own APKs here)
+samples/*
+!samples/.gitkeep

@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+# Pure-Python package: nothing to compile; the file mapping lives in
+# debian/apk-preview.install and the unittest suite covers the build test.
+
+%:
+	dh $@
+
+override_dh_auto_test:
+	python3 -I test_apkpreview.py

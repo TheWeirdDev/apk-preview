@@ -1,0 +1,52 @@
+.TH APK-PREVIEW 1 "November 2026" "apk\-preview 1.2" "User Commands"
+.SH NAME
+apk\-preview \- inspect Android APK packages
+.SH SYNOPSIS
+.B apk\-preview
+.RI [ FILE.apk ]
+.SH DESCRIPTION
+.B apk\-preview
+is a GTK4/libadwaita desktop application for inspecting Android
+.I .apk
+packages, written in Python with
+.B pyaxmlparser.
+Passing an APK as an argument opens it directly; the window also offers
+a file chooser (Ctrl+O) and accepts APKs dragged onto it.
+.PP
+The window has three tabs:
+.TP
+.B Overview
+The application icon, name, package name, version, minimum and target
+SDK levels with Android release names, APK size and SHA\-256 checksum,
+each with a copy\-to\-clipboard button.
+.TP
+.B Permissions
+Every requested permission with a human\-readable description, grouped
+into sensitive (warning icon), other and custom permissions, with live
+search.
+.TP
+.B Contents
+A browsable tree of every file inside the package with sizes and
+modification dates. Entries can be opened with the default desktop
+application or extracted (single entries, folders or the entire
+package). Path traversal (zip\-slip) is blocked.
+.SH INSTALL TO PHONE
+Connected phones are detected via
+.BR adb (1)
+and re\-checked every few seconds while the app is open. One ready
+phone: the \fIInstall\fR button installs the loaded package straight
+onto it; several phones: the arrow next to the button opens a picker.
+Unauthorized devices are explained in the button tooltip and picker.
+Install runs in the background; a toast reports the result.
+.SH FILES
+.TP
+.I /usr/share/apk-preview/
+Application modules (apk_preview.py, utils.py, apk\-thumbnailer).
+.TP
+.I /usr/share/thumbnailers/apk.thumbnailer
+Registers
+.B apk\-thumbnailer
+with freedesktop\-compatible file managers.
+.SH SEE ALSO
+.BR apk\-thumbnailer (1),
+.BR adb (1)

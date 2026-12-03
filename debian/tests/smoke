@@ -1,0 +1,7 @@
+#!/bin/sh
+# Headless smoke test: the private module layout must import cleanly,
+# pulling in the GI runtime, pyaxmlparser and the shared utils module.
+set -e
+
+python3 -I -c "import sys; sys.path.insert(0, '/usr/share/apk-preview'); import apk_preview, utils, pyaxmlparser"
+echo "imports ok"

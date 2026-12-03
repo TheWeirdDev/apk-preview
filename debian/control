@@ -1,0 +1,32 @@
+Source: apk-preview
+Section: utils
+Priority: optional
+Maintainer: The APK Preview developers <apk-preview@users.noreply.github.com>
+Build-Depends:
+ debhelper-compat (= 13),
+ python3,
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+
+Package: apk-preview
+Architecture: all
+Depends:
+ python3 (>= 3.10),
+ python3-gi,
+ gir1.2-gtk-4.0,
+ gir1.2-adw-1,
+ gir1.2-gdkpixbuf-2.0,
+ libgtk-4-1,
+ libadwaita-1-0,
+ python3-pyaxmlparser
+Recommends: adb
+Description: GTK4/libadwaita inspector for Android APK packages
+ APK Preview shows a rich overview of Android .apk packages: the app
+ icon, name, package ID, version, minimum and target SDK levels, size
+ and SHA-256 checksum, all with copy-to-clipboard buttons.
+ .
+ It also lists every requested permission with a human-readable
+ explanation, browses the package contents as a tree (entries can be
+ opened or extracted), installs packages on phones detected via ADB
+ (including phones connected after launch) and ships a freedesktop
+ thumbnailer so file managers show APK launcher icons.

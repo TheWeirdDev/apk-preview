@@ -1,0 +1,5 @@
+# The Python entry points use "#!/usr/bin/env -S python3 -I" (env(1) -S
+# splits "-I" off so the interpreter starts in isolated mode). Lintian
+# does not know this pattern; the installed files are only executed via
+# the /usr/bin wrappers, which invoke "python3 -I" explicitly.
+apk-preview: unusual-interpreter

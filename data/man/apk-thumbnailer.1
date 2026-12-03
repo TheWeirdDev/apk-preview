@@ -1,0 +1,20 @@
+.TH APK-THUMBNAILER 1 "November 2026" "apk\\-thumbnailer 1.2" "User Commands"
+.SH NAME
+apk\-thumbnailer \- create thumbnails for Android APK packages
+.SH SYNOPSIS
+.B apk\-thumbnailer
+.I INPUT.apk OUTPUT.png SIZE
+.SH DESCRIPTION
+A freedesktop thumbnailer for Android packages. Registered through
+.I /usr/share/thumbnailers/apk.thumbnailer
+so that file managers (nautilus, dolphin, ...) call it with
+.I INPUT.apk OUTPUT.png SIZE
+to produce launcher\-icon thumbnails; it is normally not invoked by
+hand.
+.PP
+The launcher icon is resolved with pyaxmlparser; when it is missing or
+an adaptive (XML) icon, the largest launcher PNG/WebP found in the
+package is used instead, falling back to a generic symbol. A watchdog
+aborts runs that take longer than 20 seconds so desktops never hang.
+.SH SEE ALSO
+.BR apk\-preview (1)

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3e4757"/>
+      <stop offset="1" stop-color="#2a313c"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
+  <rect x="8.5" y="8.5" width="111" height="111" rx="25.5" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+  <!-- antennae -->
+  <g stroke="#3ddc84" stroke-width="6" stroke-linecap="round">
+    <path d="M48 55 42 41"/>
+    <path d="M80 55 86 41"/>
+  </g>
+  <!-- head dome -->
+  <path d="M36 79 A28 28 0 0 1 92 79 Z" fill="#3ddc84"/>
+  <rect x="36" y="79" width="56" height="5" fill="#3ddc84"/>
+  <!-- eyes -->
+  <circle cx="54" cy="66" r="4.5" fill="#ffffff"/>
+  <circle cx="74" cy="66" r="4.5" fill="#ffffff"/>
+</svg>

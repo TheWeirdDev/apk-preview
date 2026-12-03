@@ -1,0 +1,8 @@
+apk-preview (1.2-1) trixie; urgency=medium
+
+  * Initial Debian/Ubuntu packaging.
+    - Overview, Permissions and Contents tabs with background parsing
+    - Install to phone via ADB: device picker, hotplug detection
+    - Freedesktop thumbnailer for APK launcher icons
+
+ -- The APK Preview developers <apk-preview@users.noreply.github.com>  Thu, 19 Nov 2026 19:25:00 +0330

@@ -1,0 +1,7 @@
+# rpmlint configuration for the apk-preview RPM build.
+# The app talks to GTK4/libadwaita through GObject introspection, which
+# produces no automatic dependency on the typelib's package, so the
+# explicit Requires is intentional and not a private .so dependency.
+Filters = [
+    "explicit-lib-dependency libadwaita",
+]

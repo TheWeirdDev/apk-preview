@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=APK Preview
+GenericName=APK Inspector
+Comment=Inspect Android packages: overview, permissions and contents
+Exec=apk-preview %f
+Icon=io.github.apkpreview
+Terminal=false
+Categories=Utility;
+MimeType=application/vnd.android.package-archive;
+StartupWMClass=io.github.apkpreview
