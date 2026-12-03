@@ -3,6 +3,8 @@
 A simple GTK4 / libadwaita desktop app for inspecting Android `.apk`
 packages, written in Python with [pyaxmlparser](https://github.com/appknox/pyaxmlparser).
 
+![APK Preview showing the Overview tab of the F-Droid package](docs/screenshot.png)
+
 ## Features
 
 * **Overview** — the app's icon, name, package name, version, minimum and
