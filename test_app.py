@@ -20,8 +20,10 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 try:
-    import apk_preview
     from gi.repository import Adw, Gtk
+
+    import apk_preview
+
     _HAVE_GTK = Gtk.init_check()
     if _HAVE_GTK:
         Adw.init()
@@ -46,7 +48,8 @@ class TestPlainTextWidgets(unittest.TestCase):
 
     def test_permission_row_is_plain_text(self):
         row = apk_preview.PermissionsTab._permission_row(
-            "com.example.A&B<perm>", sensitive=False)
+            "com.example.A&B<perm>", sensitive=False
+        )
         self.assertFalse(row.get_use_markup())
         self.assertEqual(row.get_subtitle(), "com.example.A&B<perm>")
 
@@ -127,8 +130,7 @@ def _fake_window(**extra):
 
 
 def _load_thumbnailer():
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "apk-thumbnailer")
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apk-thumbnailer")
     loader = SourceFileLoader("apk_thumbnailer", path)
     module = module_from_spec(spec_from_loader("apk_thumbnailer", loader))
     loader.exec_module(module)
@@ -155,10 +157,12 @@ class TestOpenEntryTempDir(unittest.TestCase):
 
     def test_file_survives_job_and_is_removed_on_cleanup(self):
         win = _fake_window()
-        with mock.patch.object(apk_preview.Gio.AppInfo,
-                               "launch_default_for_uri") as launch:
+        with mock.patch.object(
+            apk_preview.Gio.AppInfo, "launch_default_for_uri"
+        ) as launch:
             apk_preview.ApkPreviewWindow.open_entry(
-                win, self.info, self._item("res/raw/song.ogg"))
+                win, self.info, self._item("res/raw/song.ogg")
+            )
         self.assertEqual(len(win._open_temp_dirs), 1)
         out_dir = win._open_temp_dirs[0]
         out_file = os.path.join(out_dir, "song.ogg")
@@ -184,7 +188,8 @@ class TestOpenEntryTempDir(unittest.TestCase):
 
         with mock.patch.object(apk_preview.tempfile, "mkdtemp", tracking_mkdtemp):
             apk_preview.ApkPreviewWindow.open_entry(
-                win, self.info, self._item("missing.bin"))
+                win, self.info, self._item("missing.bin")
+            )
         self.assertEqual(len(created), 1)
         self.assertFalse(os.path.exists(created[0]))
         self.assertEqual(win._open_temp_dirs, [])
@@ -217,12 +222,18 @@ class TestParsePermissions(unittest.TestCase):
                 return "34"
 
             def get_permissions(self):
-                return ["android.permission.CAMERA", "android.permission.INTERNET",
-                        "android.permission.CAMERA"]
+                return [
+                    "android.permission.CAMERA",
+                    "android.permission.INTERNET",
+                    "android.permission.CAMERA",
+                ]
 
             def get_declared_permissions(self):
-                return ["com.example.PERM", "android.permission.INTERNET",
-                        "com.example.PERM"]
+                return [
+                    "com.example.PERM",
+                    "android.permission.INTERNET",
+                    "com.example.PERM",
+                ]
 
         with tempfile.TemporaryDirectory() as d:
             apk = os.path.join(d, "a.apk")
@@ -230,8 +241,10 @@ class TestParsePermissions(unittest.TestCase):
                 zf.writestr("AndroidManifest.xml", b"")
             with mock.patch.object(apk_preview, "_PyApk", FakeApk):
                 info = apk_preview.parse_apk(apk)
-        self.assertEqual(info.permissions, ["android.permission.CAMERA",
-                                            "android.permission.INTERNET"])
+        self.assertEqual(
+            info.permissions,
+            ["android.permission.CAMERA", "android.permission.INTERNET"],
+        )
         self.assertEqual(info.declared_permissions, ["com.example.PERM"])
 
 
@@ -240,8 +253,9 @@ class TestDeviceScan(unittest.TestCase):
     """Refresh flag reset and hot-plug toasts across failed scans."""
 
     def test_failed_scan_resets_refresh_flag(self):
-        win = _fake_window(_devices_refreshing=False,
-                           _on_devices_ready=lambda _devices: None)
+        win = _fake_window(
+            _devices_refreshing=False, _on_devices_ready=lambda _devices: None
+        )
 
         def failing_runner(_job, _on_done, on_error=None):
             on_error(RuntimeError("adb exploded"))
@@ -263,9 +277,9 @@ class TestDeviceScan(unittest.TestCase):
         win = _fake_window(_known_serials=None)
         announce = apk_preview.ApkPreviewWindow._announce_new_devices
 
-        announce(win, phones)        # baseline: silent
-        announce(win, None)          # adb timed out
-        announce(win, phones)        # recovered: still silent
+        announce(win, phones)  # baseline: silent
+        announce(win, None)  # adb timed out
+        announce(win, phones)  # recovered: still silent
         self.assertEqual(win.toasts, [])
 
         announce(win, phones + [dev("s3", "device", "Tab")])
@@ -274,16 +288,22 @@ class TestDeviceScan(unittest.TestCase):
     def test_toast_text_per_state(self):
         dev = apk_preview.AdbDevice
         win = _fake_window(_known_serials=set())
-        apk_preview.ApkPreviewWindow._announce_new_devices(win, [
-            dev("a", "device", "Pixel"),
-            dev("b", "unauthorized", ""),
-            dev("c", "offline", "Old"),
-        ])
-        self.assertEqual(win.toasts, [
-            "Pixel connected",
-            "b connected — check the phone screen for USB debugging",
-            "Old connected (offline)",
-        ])
+        apk_preview.ApkPreviewWindow._announce_new_devices(
+            win,
+            [
+                dev("a", "device", "Pixel"),
+                dev("b", "unauthorized", ""),
+                dev("c", "offline", "Old"),
+            ],
+        )
+        self.assertEqual(
+            win.toasts,
+            [
+                "Pixel connected",
+                "b connected — check the phone screen for USB debugging",
+                "Old connected (offline)",
+            ],
+        )
 
 
 @unittest.skipUnless(_HAVE_GTK, "GTK4/GdkPixbuf required")
@@ -307,20 +327,28 @@ class TestThumbnailerTimeout(unittest.TestCase):
 
     def test_decode_reraises_timeout(self):
         from gi.repository import GdkPixbuf
-        with mock.patch.object(GdkPixbuf, "PixbufLoader", self._raise_timeout), \
-                self.assertRaises(self.thumb.OperationTimeoutError):
+
+        with (
+            mock.patch.object(GdkPixbuf, "PixbufLoader", self._raise_timeout),
+            self.assertRaises(self.thumb.OperationTimeoutError),
+        ):
             self.thumb._decode(b"data", 128)
 
     def test_extract_icon_reraises_parser_timeout(self):
         import pyaxmlparser
-        with mock.patch.object(pyaxmlparser, "APK", self._raise_timeout), \
-                self.assertRaises(self.thumb.OperationTimeoutError):
+
+        with (
+            mock.patch.object(pyaxmlparser, "APK", self._raise_timeout),
+            self.assertRaises(self.thumb.OperationTimeoutError),
+        ):
             self.thumb._extract_icon(self.apk)
 
     def _run_main(self):
         argv = ["apk-thumbnailer", self.apk, self.out, "128"]
-        with mock.patch.object(sys, "argv", argv), \
-                self.assertLogs("apkpreview", level="ERROR") as logs:
+        with (
+            mock.patch.object(sys, "argv", argv),
+            self.assertLogs("apkpreview", level="ERROR") as logs,
+        ):
             code = self.thumb.main()
         return code, "\n".join(logs.output)
 
