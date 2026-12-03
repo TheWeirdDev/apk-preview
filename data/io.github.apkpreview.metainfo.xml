@@ -28,6 +28,12 @@
   <url type="bugtracker">https://github.com/TheWeirdDev/apk-preview/issues</url>
   <url type="vcs-browser">https://github.com/TheWeirdDev/apk-preview</url>
   <releases>
+    <release version="2.0.1" date="2026-12-03">
+      <description>
+        <p>Fixes a crash message printed on every quit: the application
+        shutdown handler now chains up to libadwaita correctly.</p>
+      </description>
+    </release>
     <release version="2.0" date="2026-12-03">
       <description>
         <p>Reliability release: opening entries from the Contents tab

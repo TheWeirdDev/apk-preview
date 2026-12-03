@@ -67,7 +67,7 @@ from pyaxmlparser import APK as _PyApk
 
 APP_ID = "io.github.apkpreview"
 APP_NAME = "APK Preview"
-APP_VERSION = "2.0"
+APP_VERSION = "2.0.1"
 
 
 # --------------------------------------------------------------------------
@@ -1662,7 +1662,7 @@ class ApkPreviewApp(Adw.Application):
         win = self._window
         if win is not None:
             win.cleanup_open_temp_dirs()
-        super().do_shutdown()
+        Adw.Application.do_shutdown(self)
 
     def _ensure_window(self) -> ApkPreviewWindow:
         if self._window is None:

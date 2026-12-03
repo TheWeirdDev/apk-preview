@@ -369,3 +369,19 @@ class TestThumbnailerTimeout(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(_HAVE_GTK, "GTK4/libadwaita with a display required")
+class TestApplicationShutdown(unittest.TestCase):
+    """do_shutdown must chain up to Adw.Application without raising."""
+
+    def test_shutdown_without_window(self):
+        app = apk_preview.ApkPreviewApp()
+        app.do_shutdown()
+
+    def test_shutdown_cleans_open_temp_dirs(self):
+        app = apk_preview.ApkPreviewApp()
+        window = mock.Mock()
+        app._window = window
+        app.do_shutdown()
+        window.cleanup_open_temp_dirs.assert_called_once_with()

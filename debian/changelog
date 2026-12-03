@@ -1,3 +1,11 @@
+apk-preview (2.0.1-1) trixie; urgency=medium
+
+  * New upstream release.
+    - Fixed application shutdown: do_shutdown chained up to the wrong
+      base-class call and raised TypeError on every quit.
+
+ -- The APK Preview developers <apk-preview@users.noreply.github.com>  Thu, 03 Dec 2026 12:40:00 +0330
+
 apk-preview (2.0-1) trixie; urgency=medium
 
   * New upstream release.

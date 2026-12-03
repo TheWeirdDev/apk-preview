@@ -1,6 +1,6 @@
 # Maintainer: The APK Preview developers
 pkgname=apk-preview
-pkgver=2.0
+pkgver=2.0.1
 pkgrel=1
 pkgdesc="GTK4/libadwaita inspector for Android APK packages — overview, permissions and contents"
 arch=('any')
@@ -25,8 +25,8 @@ source=(
   'LICENSE'
 )
 sha256sums=(
-  '2c10e92d6d1b4259738193dc138b8dda41f96d5a7ea031dd2e1ac8b371b61ff6'
-  '6f78dbfea71e382d29ebfee892100e7cf31ba74731c279d04c46919240689673'
+  'e8d44d3fa4967be66c303c77d53b15b993dfef3319c1aaf165bd31d4bf27ee28'
+  'c1c4e451f6072d823efe692f779d615ef5bfb3a3aa52deba6cb6921cdb66c65b'
   '8e713296972e5da3ef58a7ff4fdc711b54f0fbc5f98bb4b47ff42b8ea1ff3aad'
   '6cc5728969fcb484ca9cce4177f80a347743a12acee36340dedbe54a026fda0b'
 )

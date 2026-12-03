@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1 — 2026-12-03
+
+* **Fixed**: quitting the application raised `TypeError` from
+  `ApkPreviewApp.do_shutdown` because the base-class call was missing its
+  argument. It now calls `Adw.Application.do_shutdown(self)`. Covered by
+  new `TestApplicationShutdown` tests in `test_app.py`.
+* Added an Overview screenshot to the README.
+
 ## 2.0 — 2026-12-03
 
 Correctness and robustness fixes from a full code review:
