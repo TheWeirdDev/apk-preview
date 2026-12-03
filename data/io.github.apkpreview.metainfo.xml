@@ -28,6 +28,15 @@
   <url type="bugtracker">https://github.com/TheWeirdDev/apk-preview/issues</url>
   <url type="vcs-browser">https://github.com/TheWeirdDev/apk-preview</url>
   <releases>
+    <release version="2.0" date="2026-12-03">
+      <description>
+        <p>Reliability release: opening entries from the Contents tab
+        works again, extraction skips bad entries instead of aborting,
+        text containing &amp; or &lt; no longer renders blank, large or
+        malicious icons can not exhaust memory, and reconnecting ADB no
+        longer re-announces every phone.</p>
+      </description>
+    </release>
     <release version="1.2" date="2026-11-19">
       <description>
         <p>Phones plugged in while the app is open are now detected

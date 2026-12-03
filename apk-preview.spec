@@ -3,7 +3,7 @@
 # locally from the checkout, so the URL below only documents where the
 # release tarball lives.
 Name:           apk-preview
-Version:        1.2
+Version:        2.0
 Release:        1%{?dist}
 Summary:        GTK4/libadwaita inspector for Android APK packages
 # The bundled pyaxmlparser module is Apache-2.0.
@@ -89,5 +89,8 @@ appstreamcli validate-tree %{buildroot} --no-net
 /usr/share/man/man1/apk-thumbnailer.1*
 
 %changelog
+* Thu Dec 03 2026 The APK Preview developers <apk-preview@users.noreply.github.com> - 2.0-1
+- New upstream release (see CHANGES.md)
+
 * Thu Nov 19 2026 The APK Preview developers <apk-preview@users.noreply.github.com> - 1.2-1
 - Initial Fedora packaging

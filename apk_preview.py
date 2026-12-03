@@ -68,7 +68,7 @@ from pyaxmlparser import APK as _PyApk
 
 APP_ID = "io.github.apkpreview"
 APP_NAME = "APK Preview"
-APP_VERSION = "1.2"
+APP_VERSION = "2.0"
 
 
 # --------------------------------------------------------------------------

@@ -70,7 +70,7 @@ desktop integration files:
 
 ```sh
 makepkg -f
-sudo pacman -U apk-preview-1.2-1-any.pkg.tar.zst
+sudo pacman -U apk-preview-2.0-1-any.pkg.tar.zst
 ```
 
 This provides:
@@ -94,7 +94,7 @@ man pages, thumbnailer registration):
 
 ```sh
 ./build-deb.sh
-sudo apt install ./apk-preview_1.2-1_all.deb
+sudo apt install ./apk-preview_2.0-1_all.deb
 ```
 
 **Canonical source package** — PPA/sbuild-ready, needs debhelper:
@@ -102,7 +102,7 @@ sudo apt install ./apk-preview_1.2-1_all.deb
 ```sh
 sudo apt install --yes build-essential debhelper
 dpkg-buildpackage -us -uc -b
-sudo apt install ../apk-preview_1.2-1_all.deb
+sudo apt install ../apk-preview_2.0-1_all.deb
 ```
 
 The dependencies resolve from the standard repositories on both Debian

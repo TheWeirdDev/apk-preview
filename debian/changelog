@@ -1,3 +1,12 @@
+apk-preview (2.0-1) trixie; urgency=medium
+
+  * New upstream release.
+    - Review fixes: Open action, safer extraction, plain-text rows,
+      thread-safe parsing, bounded icon reads, device hotplug, layout.
+    - Homepage, bug tracker and VCS links point at the real repository.
+
+ -- The APK Preview developers <apk-preview@users.noreply.github.com>  Thu, 03 Dec 2026 11:54:49 +0330
+
 apk-preview (1.2-1) trixie; urgency=medium
 
   * Initial Debian/Ubuntu packaging.

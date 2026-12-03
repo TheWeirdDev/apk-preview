@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — review fixes
+## 2.0 — 2026-12-03
 
 Correctness and robustness fixes from a full code review:
 

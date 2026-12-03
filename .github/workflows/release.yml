@@ -184,7 +184,8 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           sed -i "s/^APP_VERSION = .*/APP_VERSION = \"$VERSION\"/" apk_preview.py
           sed -i "s/^Version:.*/Version:        $VERSION/" apk-preview.spec
-          sed -i "s/- 1\.2-1\$/- $VERSION-1/" apk-preview.spec
+          # Stamp the newest %changelog entry (first "- X.Y-1" line).
+          sed -i "0,/- [0-9.]*-1\$/s//- $VERSION-1/" apk-preview.spec
           echo "Building Fedora RPM for apk-preview $VERSION"
 
       - name: Build RPM (runs the unittest suite via %check)
