@@ -31,7 +31,6 @@ import sys
 import tempfile
 import threading
 import zipfile
-
 from collections.abc import Callable
 
 import gi
@@ -41,23 +40,23 @@ import gi
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from utils import (
+    PERMISSION_DESCRIPTIONS,
+    SENSITIVE_PERMISSIONS,
     ApkParseError,
+    Config,
     ExtractionError,
     ExtractSummary,
+    _api_display,
+    _entry_mtime,
     action_sensitivity,
-    scan_device_changes,
-    switcher_layout,
-    Config,
     extract_member_atomic,
     extract_members,
     extract_summary_message,
     fallback_icon,
     human_size,
     logger,
-    PERMISSION_DESCRIPTIONS,
-    SENSITIVE_PERMISSIONS,
-    _api_display,
-    _entry_mtime,
+    scan_device_changes,
+    switcher_layout,
 )
 
 gi.require_version("Gtk", "4.0")
@@ -78,6 +77,7 @@ APP_VERSION = "2.0"
 #: Serialises the pyaxmlparser section of :func:`parse_apk`, which
 #: temporarily redirects the process-wide stdout/stderr.
 _PARSE_LOCK = threading.Lock()
+
 
 @dataclasses.dataclass
 class ApkEntry:
@@ -109,12 +109,14 @@ class ApkInfo:
     uncompressed_size: int
 
 
-def parse_apk(path: str, progress: Callable[[float, str], None] | None = None) -> ApkInfo:
+def parse_apk(
+    path: str, progress: Callable[[float, str], None] | None = None
+) -> ApkInfo:
     """Parse *path* off the main thread and return an :class:`ApkInfo`.
 
     pyaxmlparser is fairly chatty on stderr for packages with exotic
     resources, so all of its diagnostics are swallowed here.
-    
+
     Args:
         path: Path to the APK file to parse
         progress: Optional ``callback(fraction, text)`` reporting parse
@@ -123,7 +125,7 @@ def parse_apk(path: str, progress: Callable[[float, str], None] | None = None) -
 
     Returns:
         ApkInfo object containing all parsed information
-        
+
     Raises:
         ApkParseError: If the APK cannot be parsed
     """
@@ -155,8 +157,11 @@ def parse_apk(path: str, progress: Callable[[float, str], None] | None = None) -
         # redirect_std* swaps process-wide globals; without the lock two
         # overlapping parses can restore each other's sink and leave
         # sys.stderr pointing at a StringIO for good.
-        with _PARSE_LOCK, contextlib.redirect_stderr(sink), \
-                contextlib.redirect_stdout(sink):
+        with (
+            _PARSE_LOCK,
+            contextlib.redirect_stderr(sink),
+            contextlib.redirect_stdout(sink),
+        ):
             apk = _PyApk(path)
 
             name = ""
@@ -199,8 +204,11 @@ def parse_apk(path: str, progress: Callable[[float, str], None] | None = None) -
                 # can return the same permission twice.
                 permissions = list(dict.fromkeys(apk.get_permissions() or []))
             with contextlib.suppress(Exception):
-                declared = [p for p in dict.fromkeys(apk.get_declared_permissions() or [])
-                            if p not in permissions]
+                declared = [
+                    p
+                    for p in dict.fromkeys(apk.get_declared_permissions() or [])
+                    if p not in permissions
+                ]
 
     except Exception as e:
         logger.error(f"Failed to parse APK {path} with pyaxmlparser: {e}")
@@ -225,7 +233,7 @@ def parse_apk(path: str, progress: Callable[[float, str], None] | None = None) -
         raise ApkParseError(f"Failed to read package contents: {e}") from e
 
     logger.info(f"Successfully parsed APK: {name} ({package})")
-    
+
     return ApkInfo(
         path=os.path.abspath(path),
         name=name,
@@ -268,6 +276,7 @@ def bytes_to_paintable(data: bytes | None):
 # Small helpers
 # --------------------------------------------------------------------------
 
+
 def _text_row(title: str, subtitle: str | None = None) -> Adw.ActionRow:
     """An action row whose title/subtitle are plain text, not Pango markup.
 
@@ -290,7 +299,7 @@ def _clear_box(box: Gtk.Widget) -> None:
         child = nxt
 
 
-def _copy_button(text_getter, window: "ApkPreviewWindow") -> Gtk.Button:
+def _copy_button(text_getter, window: ApkPreviewWindow) -> Gtk.Button:
     """A flat circular button that copies the text returned by *text_getter*
     and raises a toast. The getter is evaluated on click, so the button can
     follow a row whose value changes when a new package is loaded."""
@@ -307,6 +316,7 @@ def _copy_button(text_getter, window: "ApkPreviewWindow") -> Gtk.Button:
 # --------------------------------------------------------------------------
 # Background jobs
 # --------------------------------------------------------------------------
+
 
 def _run_in_background(job, on_done, on_error=None) -> None:
     """Run *job* in a worker thread and deliver the result on the main loop.
@@ -351,6 +361,7 @@ def _mime_icon(filename: str) -> Gio.Icon | None:
 # ADB integration
 # --------------------------------------------------------------------------
 
+
 @dataclasses.dataclass
 class AdbDevice:
     """One entry from ``adb devices -l``."""
@@ -374,12 +385,14 @@ def list_adb_devices() -> list[AdbDevice] | None:
     try:
         proc = subprocess.run(
             ["adb", "devices", "-l"],
-            capture_output=True, text=True, timeout=15,
+            capture_output=True,
+            text=True,
+            timeout=15,
         )
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as e:
         logger.warning(f"ADB not available: {e}")
         return None
-    
+
     devices: list[AdbDevice] = []
     for line in proc.stdout.splitlines()[1:]:  # skip the header line
         parts = line.split()
@@ -388,9 +401,9 @@ def list_adb_devices() -> list[AdbDevice] | None:
         model = ""
         for part in parts[2:]:
             if part.startswith("model:"):
-                model = part[len("model:"):].replace("_", " ")
+                model = part[len("model:") :].replace("_", " ")
         devices.append(AdbDevice(serial=parts[0], state=parts[1], model=model))
-    
+
     logger.debug(f"Found {len(devices)} ADB devices")
     return devices
 
@@ -404,20 +417,22 @@ def adb_install(serial: str, apk_path: str) -> tuple[bool, str]:
     try:
         proc = subprocess.run(
             ["adb", "-s", serial, "install", "-r", "-t", apk_path],
-            capture_output=True, text=True, timeout=900,
+            capture_output=True,
+            text=True,
+            timeout=900,
         )
     except (subprocess.TimeoutExpired, OSError) as exc:
         logger.error(f"ADB install failed: {exc}")
         return False, str(exc)
-    
+
     output = ((proc.stdout or "") + (proc.stderr or "")).strip()
     ok = proc.returncode == 0 and "Success" in output
-    
+
     if ok:
         logger.info(f"Successfully installed on {serial}")
     else:
         logger.error(f"ADB install failed with output: {output}")
-    
+
     return ok, output[-400:] or f"adb exited with code {proc.returncode}"
 
 
@@ -425,10 +440,11 @@ def adb_install(serial: str, apk_path: str) -> tuple[bool, str]:
 # Overview tab
 # --------------------------------------------------------------------------
 
+
 class OverviewTab(Gtk.ScrolledWindow):
     """App icon, human-readable details and file information."""
 
-    def __init__(self, window: "ApkPreviewWindow"):
+    def __init__(self, window: ApkPreviewWindow):
         super().__init__(propagate_natural_width=True, propagate_natural_height=True)
         self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
@@ -453,9 +469,17 @@ class OverviewTab(Gtk.ScrolledWindow):
             margin_top=18,
         )
         self._icon = Gtk.Image(pixel_size=128, css_classes=["icon-dropshadow"])
-        self._title = Gtk.Label(css_classes=["title-2"], wrap=True, justify=Gtk.Justification.CENTER)
-        self._package = Gtk.Label(css_classes=["dim-label", "monospace"], wrap=True, justify=Gtk.Justification.CENTER)
-        self._subtitle = Gtk.Label(css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER)
+        self._title = Gtk.Label(
+            css_classes=["title-2"], wrap=True, justify=Gtk.Justification.CENTER
+        )
+        self._package = Gtk.Label(
+            css_classes=["dim-label", "monospace"],
+            wrap=True,
+            justify=Gtk.Justification.CENTER,
+        )
+        self._subtitle = Gtk.Label(
+            css_classes=["dim-label"], wrap=True, justify=Gtk.Justification.CENTER
+        )
         hero.append(self._icon)
         hero.append(self._title)
         hero.append(self._package)
@@ -532,10 +556,14 @@ class OverviewTab(Gtk.ScrolledWindow):
             f"{os.path.basename(info.path)}  ·  {human_size(info.file_size)}"
         )
 
-        self._set_subtitle(self._row_version, f"{info.version_name} ({info.version_code})")
+        self._set_subtitle(
+            self._row_version, f"{info.version_name} ({info.version_code})"
+        )
         self._set_subtitle(self._row_min_sdk, _api_display(info.min_sdk))
         self._set_subtitle(self._row_target_sdk, _api_display(info.target_sdk))
-        self._set_subtitle(self._row_size, f"{human_size(info.file_size)}  ·  {info.n_files:,} entries")
+        self._set_subtitle(
+            self._row_size, f"{human_size(info.file_size)}  ·  {info.n_files:,} entries"
+        )
 
         self._set_subtitle(self._row_sha, info.sha256)
         self._set_subtitle(self._row_path, info.path)
@@ -547,10 +575,11 @@ class OverviewTab(Gtk.ScrolledWindow):
 # Permissions tab
 # --------------------------------------------------------------------------
 
+
 class PermissionsTab(Gtk.ScrolledWindow):
     """Requested permissions, grouped by sensitivity, with live search."""
 
-    def __init__(self, window: "ApkPreviewWindow"):
+    def __init__(self, window: ApkPreviewWindow):
         super().__init__(propagate_natural_width=True, propagate_natural_height=True)
         self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 
@@ -673,13 +702,21 @@ class PermissionsTab(Gtk.ScrolledWindow):
 # Contents tab
 # --------------------------------------------------------------------------
 
+
 class EntryItem(GObject.Object):
     """One row (file or folder) in the contents tree."""
 
     __gtype_name__ = "ApkEntryItem"
 
-    def __init__(self, name: str, path: str, is_dir: bool,
-                 size_text: str, mtime_text: str, icon: Gio.Icon | None):
+    def __init__(
+        self,
+        name: str,
+        path: str,
+        is_dir: bool,
+        size_text: str,
+        mtime_text: str,
+        icon: Gio.Icon | None,
+    ):
         super().__init__()
         self.name = name
         self.path = path
@@ -687,7 +724,9 @@ class EntryItem(GObject.Object):
         self.size_text = size_text
         self.mtime_text = mtime_text
         self.icon = icon
-        self.children: Gio.ListStore | None = Gio.ListStore.new(EntryItem) if is_dir else None
+        self.children: Gio.ListStore | None = (
+            Gio.ListStore.new(EntryItem) if is_dir else None
+        )
 
 
 class _DirNode:
@@ -705,7 +744,7 @@ class _DirNode:
 class ContentsTab(Gtk.Box):
     """Tree view of the package with open / extract actions."""
 
-    def __init__(self, window: "ApkPreviewWindow"):
+    def __init__(self, window: ApkPreviewWindow):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
 
         self._window = window
@@ -745,9 +784,7 @@ class ContentsTab(Gtk.Box):
 
         # -- tree ---------------------------------------------------------------
         self._store = Gio.ListStore(item_type=EntryItem)
-        tree_model = Gtk.TreeListModel.new(
-            self._store, False, False, self._traverse
-        )
+        tree_model = Gtk.TreeListModel.new(self._store, False, False, self._traverse)
         self._selection = Gtk.SingleSelection.new(tree_model)
         self._selection.set_autoselect(False)
         self._selection.connect("selection-changed", self._on_selection_changed)
@@ -941,6 +978,7 @@ class ContentsTab(Gtk.Box):
 # Window
 # --------------------------------------------------------------------------
 
+
 class ApkPreviewWindow(Adw.ApplicationWindow):
     # Below this window width the tab switcher moves from the header bar
     # into a bottom bar, the standard libadwaita responsive pattern.
@@ -976,8 +1014,9 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
         # The real width, not get_default_size(): GTK does not update the
         # default size while maximized, fullscreen or tiled.
         self._narrow = False
-        breakpoint_ = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(
-            f"max-width: {self.NARROW_THRESHOLD - 1}px"))
+        breakpoint_ = Adw.Breakpoint.new(
+            Adw.BreakpointCondition.parse(f"max-width: {self.NARROW_THRESHOLD - 1}px")
+        )
         breakpoint_.connect("apply", self._on_narrow_changed, True)
         breakpoint_.connect("unapply", self._on_narrow_changed, False)
         self.add_breakpoint(breakpoint_)
@@ -1030,11 +1069,13 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
             margin_end=12,
         )
         devices_box.set_size_request(280, -1)
-        devices_box.append(Gtk.Label(
-            label="Connected devices",
-            xalign=0,
-            css_classes=["heading"],
-        ))
+        devices_box.append(
+            Gtk.Label(
+                label="Connected devices",
+                xalign=0,
+                css_classes=["heading"],
+            )
+        )
         devices_box.append(self._devices_list)
         devices_box.append(self._devices_empty)
         self._devices_popover = Gtk.Popover(child=devices_box, autohide=True)
@@ -1066,8 +1107,8 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
             icon_name="package-x-generic-symbolic",
             title="No APK loaded",
             description="Open an Android application package to inspect its "
-                        "details, permissions and contents.\nYou can also drag "
-                        "and drop an .apk file here.",
+            "details, permissions and contents.\nYou can also drag "
+            "and drop an .apk file here.",
             child=Gtk.Button(
                 label="Open APK…",
                 css_classes=["pill", "suggested-action"],
@@ -1092,9 +1133,15 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
         self._overview = OverviewTab(self)
         self._permissions = PermissionsTab(self)
         self._contents = ContentsTab(self)
-        self._viewstack.add_titled_with_icon(self._overview, "overview", "Overview", "dialog-information-symbolic")
-        self._viewstack.add_titled_with_icon(self._permissions, "permissions", "Permissions", "security-high-symbolic")
-        self._viewstack.add_titled_with_icon(self._contents, "contents", "Contents", "folder-symbolic")
+        self._viewstack.add_titled_with_icon(
+            self._overview, "overview", "Overview", "dialog-information-symbolic"
+        )
+        self._viewstack.add_titled_with_icon(
+            self._permissions, "permissions", "Permissions", "security-high-symbolic"
+        )
+        self._viewstack.add_titled_with_icon(
+            self._contents, "contents", "Contents", "folder-symbolic"
+        )
 
         page = self._viewstack.get_page(self._permissions)
         if hasattr(page, "set_badge_number"):
@@ -1280,8 +1327,7 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
         scan only establishes the baseline, so startup is silent, and a
         failed scan (``None``) keeps it, so recovery is silent too."""
         serials = None if devices is None else [d.serial for d in devices]
-        new, self._known_serials = scan_device_changes(
-            self._known_serials, serials)
+        new, self._known_serials = scan_device_changes(self._known_serials, serials)
         by_serial = {d.serial: d for d in devices or []}
         for serial in new:
             device = by_serial[serial]
@@ -1308,17 +1354,21 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
                 row = _text_row(device.label, device.serial)
                 if device.ready:
                     if device.serial == self._target_serial:
-                        row.add_suffix(Gtk.Image(
-                            icon_name="object-select-symbolic",
-                            tooltip_text="Default target for the Install button",
-                            css_classes=["success"],
-                        ))
+                        row.add_suffix(
+                            Gtk.Image(
+                                icon_name="object-select-symbolic",
+                                tooltip_text="Default target for the Install button",
+                                css_classes=["success"],
+                            )
+                        )
                 else:
-                    row.add_prefix(Gtk.Image(
-                        icon_name="dialog-warning-symbolic",
-                        tooltip_text="Not installable right now",
-                        css_classes=["warning"],
-                    ))
+                    row.add_prefix(
+                        Gtk.Image(
+                            icon_name="dialog-warning-symbolic",
+                            tooltip_text="Not installable right now",
+                            css_classes=["warning"],
+                        )
+                    )
                     row.set_subtitle(f"{device.state} — {device.serial}")
                     row.set_sensitive(False)
                 row.device = device  # type: ignore[attr-defined] - read on activation
@@ -1351,24 +1401,28 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
             return
         if self._adb_missing:
             self._set_install_sensitive(False)
-            self._install_btn.set_tooltip_text("adb not found — install android-tools for device installs")
+            self._install_btn.set_tooltip_text(
+                "adb not found — install android-tools for device installs"
+            )
             return
         if self.info is None:
             self._set_install_sensitive(False)
-            self._install_btn.set_tooltip_text("Open an APK first to install it on a phone")
+            self._install_btn.set_tooltip_text(
+                "Open an APK first to install it on a phone"
+            )
             return
         ready = [d for d in self._devices or [] if d.ready]
         waiting = [d for d in self._devices or [] if not d.ready]
         if not ready:
             self._set_install_sensitive(False)
             if waiting:
-                self._install_btn.set_tooltip_text("Device connected but not authorized — check the phone screen")
+                self._install_btn.set_tooltip_text(
+                    "Device connected but not authorized — check the phone screen"
+                )
             else:
                 self._install_btn.set_tooltip_text("No connected phones")
             return
-        target = next(
-            (d for d in ready if d.serial == self._target_serial), ready[0]
-        )
+        target = next((d for d in ready if d.serial == self._target_serial), ready[0])
         self._target_serial = target.serial
         self._set_install_sensitive(True)
         tooltip = f"Install to {target.label}"
@@ -1416,7 +1470,8 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
 
         _run_in_background(
             lambda: adb_install(device.serial, apk_path),
-            on_done, on_error,
+            on_done,
+            on_error,
         )
 
     def _finish_install(self) -> None:
@@ -1438,8 +1493,11 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
             out_dir = tempfile.mkdtemp(prefix="apk-preview-open-")
             out_path = os.path.join(out_dir, os.path.basename(item.path) or "entry")
             try:
-                with zipfile.ZipFile(info.path) as zf, \
-                        zf.open(item.path) as src, open(out_path, "wb") as out:
+                with (
+                    zipfile.ZipFile(info.path) as zf,
+                    zf.open(item.path) as src,
+                    open(out_path, "wb") as out,
+                ):
                     shutil.copyfileobj(src, out)
             except Exception as e:
                 shutil.rmtree(out_dir, ignore_errors=True)
@@ -1531,7 +1589,8 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
             base = file.get_path()
             if base:
                 self._extract_members(
-                    info, lambda name: name.startswith(item.path), base)
+                    info, lambda name: name.startswith(item.path), base
+                )
 
         dialog.select_folder(self, None, on_response)
 
@@ -1549,8 +1608,9 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
                 return
             base = file.get_path()
             if base:
-                self._extract_members(info, lambda name: not name.endswith("/"),
-                                      os.path.join(base, stem))
+                self._extract_members(
+                    info, lambda name: not name.endswith("/"), os.path.join(base, stem)
+                )
 
         dialog.select_folder(self, None, on_response)
 
@@ -1563,8 +1623,7 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
 
         def on_done(summary: ExtractSummary) -> None:
             self._set_busy(False)
-            self.toast(extract_summary_message(
-                summary, os.path.basename(base_dir)))
+            self.toast(extract_summary_message(summary, os.path.basename(base_dir)))
 
         def on_error(exc: Exception) -> None:
             self._set_busy(False)
@@ -1578,6 +1637,7 @@ class ApkPreviewWindow(Adw.ApplicationWindow):
 # --------------------------------------------------------------------------
 # Application
 # --------------------------------------------------------------------------
+
 
 class ApkPreviewApp(Adw.Application):
     def __init__(self):

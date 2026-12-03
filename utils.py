@@ -10,9 +10,10 @@ import os
 import shutil
 import tempfile
 import zipfile
-from typing import Callable, TypeVar
+from collections.abc import Callable
+from typing import TypeVar
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 # --------------------------------------------------------------------------
 # Reference data
@@ -151,8 +152,10 @@ SENSITIVE_PERMISSIONS: set[str] = {
 # Configuration
 # --------------------------------------------------------------------------
 
+
 class Config:
     """Application configuration constants."""
+
     ADB_POLL_SECONDS = 5  # How often adb devices is re-queried for hotplug
     MAX_PARSE_SECONDS = 20  # Maximum time for thumbnailing/parsing
     # Upper bound for a fallback icon read: real launcher icons are tens of
@@ -167,17 +170,18 @@ class Config:
 # Logging setup
 # --------------------------------------------------------------------------
 
+
 def setup_logging(name: str = "apkpreview") -> logging.Logger:
     """Set up and return a logger with standard configuration."""
     logger = logging.getLogger(name)
     logger.setLevel(Config.LOG_LEVEL)
-    
+
     # Avoid duplicate handlers
     if not logger.handlers:
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter(Config.LOG_FORMAT))
         logger.addHandler(handler)
-    
+
     return logger
 
 
@@ -187,6 +191,7 @@ logger = setup_logging()
 # --------------------------------------------------------------------------
 # Utility functions
 # --------------------------------------------------------------------------
+
 
 def human_size(n: float) -> str:
     """Format *n* bytes as a short human-readable string."""
@@ -223,14 +228,14 @@ def _entry_mtime(infolist_entry) -> str:
 
 def safe_join(base: str, name: str) -> str:
     """Join *name* onto *base*, refusing paths that escape it (zip-slip).
-    
+
     Args:
         base: The base directory path
         name: The path component to join
-        
+
     Returns:
         The safely joined path
-        
+
     Raises:
         ValueError: If the resulting path would escape the base directory
     """
@@ -241,8 +246,7 @@ def safe_join(base: str, name: str) -> str:
     return joined
 
 
-def read_member_bounded(zf: zipfile.ZipFile, name: str,
-                        limit: int) -> bytes | None:
+def read_member_bounded(zf: zipfile.ZipFile, name: str, limit: int) -> bytes | None:
     """Read member *name*, or return ``None`` if it exceeds *limit* bytes.
 
     Checks the declared size first and then caps the actual read, so a
@@ -263,13 +267,14 @@ def read_member_bounded(zf: zipfile.ZipFile, name: str,
     return data
 
 
-def fallback_icon(path: str, icon_path: str | None,
-                  limit: int = Config.MAX_ICON_BYTES) -> bytes | None:
+def fallback_icon(
+    path: str, icon_path: str | None, limit: int = Config.MAX_ICON_BYTES
+) -> bytes | None:
     """Best-effort icon hunt for packages pyaxmlparser can not resolve.
-    
+
     Adaptive launcher icons are plain XML in the archive, so in that case we
     scan for the largest image that smells like a launcher icon.
-    
+
     Args:
         path: Path to the APK file
         icon_path: Optional path to the icon within the APK (from pyaxmlparser)
@@ -302,8 +307,7 @@ def fallback_icon(path: str, icon_path: str | None,
                 base = os.path.basename(low)
                 # Adaptive-icon layers are sparse glyphs or gradients; the
                 # plain launcher icon must beat them regardless of size.
-                layer = ("foreground" in base or "background" in base
-                         or "round" in base)
+                layer = "foreground" in base or "background" in base or "round" in base
                 if "ic_launcher" in base:
                     rank = 0 if not layer else 2
                 elif "icon" in base:
@@ -339,13 +343,15 @@ os.umask(_UMASK)
 @dataclasses.dataclass(frozen=True)
 class ExtractSummary:
     """Outcome of :func:`extract_members`."""
+
     extracted: int
     unsafe: int  # zip-slip entries refused by safe_join
     failed: int  # entries whose write raised OSError
 
 
-def extract_member_atomic(zf: zipfile.ZipFile, member: zipfile.ZipInfo | str,
-                          dest: str) -> None:
+def extract_member_atomic(
+    zf: zipfile.ZipFile, member: zipfile.ZipInfo | str, dest: str
+) -> None:
     """Write one zip *member* to *dest* atomically.
 
     The data goes to a uniquely named hidden temp file in the destination
@@ -360,7 +366,8 @@ def extract_member_atomic(zf: zipfile.ZipFile, member: zipfile.ZipInfo | str,
     """
     directory = os.path.dirname(dest) or "."
     fd, part = tempfile.mkstemp(
-        dir=directory, prefix="." + os.path.basename(dest) + ".", suffix=".part")
+        dir=directory, prefix="." + os.path.basename(dest) + ".", suffix=".part"
+    )
     try:
         with os.fdopen(fd, "wb") as out, zf.open(member) as src:
             shutil.copyfileobj(src, out)
@@ -373,8 +380,9 @@ def extract_member_atomic(zf: zipfile.ZipFile, member: zipfile.ZipInfo | str,
         raise
 
 
-def extract_members(zip_path: str, predicate: Callable[[str], bool],
-                    base_dir: str) -> ExtractSummary:
+def extract_members(
+    zip_path: str, predicate: Callable[[str], bool], base_dir: str
+) -> ExtractSummary:
     """Extract every file member matching *predicate* into *base_dir*.
 
     Unsafe (zip-slip) entries and entries that fail to write (for example a
@@ -399,8 +407,10 @@ def extract_members(zip_path: str, predicate: Callable[[str], bool],
                 if dest == os.path.normpath(base_dir):
                     # e.g. an entry named "." — it would replace base_dir.
                     failed += 1
-                    logger.warning(f"Skipping entry {zi.filename!r}: "
-                                   "resolves to the target directory")
+                    logger.warning(
+                        f"Skipping entry {zi.filename!r}: "
+                        "resolves to the target directory"
+                    )
                     continue
                 try:
                     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -422,13 +432,15 @@ def extract_members(zip_path: str, predicate: Callable[[str], bool],
 @dataclasses.dataclass(frozen=True)
 class ActionSensitivity:
     """Which Contents-tab actions are enabled."""
+
     open: bool
     extract: bool
     extract_all: bool
 
 
-def action_sensitivity(*, busy: bool, has_selection: bool,
-                       is_dir: bool) -> ActionSensitivity:
+def action_sensitivity(
+    *, busy: bool, has_selection: bool, is_dir: bool
+) -> ActionSensitivity:
     """Contents-tab button state; a running job disables everything."""
     return ActionSensitivity(
         open=not busy and has_selection and not is_dir,
@@ -438,7 +450,8 @@ def action_sensitivity(*, busy: bool, has_selection: bool,
 
 
 def scan_device_changes(
-    known: set[str] | None, serials: list[str] | None,
+    known: set[str] | None,
+    serials: list[str] | None,
 ) -> tuple[list[str], set[str] | None]:
     """Diff an ADB scan against the previous one.
 
@@ -473,10 +486,10 @@ def extract_summary_message(summary: ExtractSummary, target_name: str) -> str:
 @contextlib.contextmanager
 def temp_dir(prefix: str = Config.TEMP_DIR_PREFIX):
     """Context manager for creating and cleaning up temporary directories.
-    
+
     Args:
         prefix: Prefix for the temporary directory name
-        
+
     Yields:
         The path to the temporary directory
     """
@@ -493,11 +506,11 @@ def temp_dir(prefix: str = Config.TEMP_DIR_PREFIX):
 @contextlib.contextmanager
 def temp_file(prefix: str = Config.TEMP_DIR_PREFIX, suffix: str = ""):
     """Context manager for creating and cleaning up temporary files.
-    
+
     Args:
         prefix: Prefix for the temporary file name
         suffix: Suffix for the temporary file name
-        
+
     Yields:
         The path to the temporary file
     """
@@ -516,19 +529,17 @@ def temp_file(prefix: str = Config.TEMP_DIR_PREFIX, suffix: str = ""):
 # Custom Exceptions
 # --------------------------------------------------------------------------
 
+
 class ApkPreviewError(Exception):
     """Base exception for APK Preview errors."""
-    pass
 
 
 class ApkParseError(ApkPreviewError):
     """Exception raised when APK parsing fails."""
-    pass
 
 
 class ExtractionError(ApkPreviewError):
     """Exception raised when file extraction fails."""
-    pass
 
 
 class OperationTimeoutError(ApkPreviewError):
@@ -537,4 +548,3 @@ class OperationTimeoutError(ApkPreviewError):
     Named so it does not shadow the builtin :class:`TimeoutError` for
     code that imports this module.
     """
-    pass
