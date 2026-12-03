@@ -58,8 +58,11 @@ jobs:
           # apk_preview.py, so its checksums are refreshed first.
           useradd -m builder
           chown -R builder:builder .
+          # Matches the Debian/Fedora maintainer field; otherwise the
+          # .PKGINFO says "Unknown Packager".
+          export PACKAGER="The APK Preview developers <apk-preview@users.noreply.github.com>"
           su builder -c "updpkgsums"
-          su builder -c "makepkg -d -f"
+          su builder -c "PACKAGER='$PACKAGER' makepkg -d -f"
 
       - name: Collect artifacts
         run: |

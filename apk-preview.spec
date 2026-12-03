@@ -8,7 +8,7 @@ Release:        1%{?dist}
 Summary:        GTK4/libadwaita inspector for Android APK packages
 # The bundled pyaxmlparser module is Apache-2.0.
 License:        MIT AND Apache-2.0
-URL:            https://github.com/apkpreview/apk-preview
+URL:            https://github.com/TheWeirdDev/apk-preview
 Source0:        %{url}/releases/download/v%{version}/apk-preview-%{version}.tar.gz
 BuildArch:      noarch
 BuildRequires:  python3

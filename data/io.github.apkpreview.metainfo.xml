@@ -24,7 +24,9 @@
     </p>
   </description>
   <launchable type="desktop-id">io.github.apkpreview.desktop</launchable>
-  <url type="homepage">https://github.com/apkpreview/apk-preview</url>
+  <url type="homepage">https://github.com/TheWeirdDev/apk-preview</url>
+  <url type="bugtracker">https://github.com/TheWeirdDev/apk-preview/issues</url>
+  <url type="vcs-browser">https://github.com/TheWeirdDev/apk-preview</url>
   <releases>
     <release version="1.2" date="2026-11-19">
       <description>

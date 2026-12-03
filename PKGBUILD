@@ -4,6 +4,7 @@ pkgver=1.2
 pkgrel=1
 pkgdesc="GTK4/libadwaita inspector for Android APK packages — overview, permissions and contents"
 arch=('any')
+url='https://github.com/TheWeirdDev/apk-preview'
 license=('MIT')
 depends=(
   'gtk4'
@@ -61,6 +62,12 @@ EOF
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/io.github.apkpreview.svg"
   install -Dm644 "$datadir/apk.thumbnailer" \
     "$pkgdir/usr/share/thumbnailers/apk.thumbnailer"
+
+  # Man pages (makepkg compresses them).
+  install -Dm644 "$datadir/man/apk-preview.1" \
+    "$pkgdir/usr/share/man/man1/apk-preview.1"
+  install -Dm644 "$datadir/man/apk-thumbnailer.1" \
+    "$pkgdir/usr/share/man/man1/apk-thumbnailer.1"
 
   install -Dm644 LICENSE \
     "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

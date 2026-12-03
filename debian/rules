@@ -5,5 +5,10 @@
 %:
 	dh $@
 
+# debhelper >= 13.25 no longer picks up CHANGES.md on its own; name it
+# explicitly so Debian and Ubuntu builds both ship it as changelog.gz.
+override_dh_installchangelogs:
+	dh_installchangelogs CHANGES.md
+
 override_dh_auto_test:
 	python3 -I test_apkpreview.py
